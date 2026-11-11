@@ -38,7 +38,7 @@ def generate_launch_description():
     
         
     return LaunchDescription([
-        serial_write_node,
+        #serial_write_node,
         mobile_base_node,
         remote_control_node,
         joy_node

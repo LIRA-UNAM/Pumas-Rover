@@ -12,7 +12,7 @@ SM_ARRIVED = 2
 
 class PathPlanner(Node):
     def __init__(self):
-        super().__init__('path_planner')
+        super().__init__('goal_follower')
         
         
         self.subscription = self.create_subscription(
@@ -32,8 +32,8 @@ class PathPlanner(Node):
             
         
         self.publisher_vel = self.create_publisher(Twist, '/cmd_vel', 10)
-        self.publisher_sm = self.create_publisher(Int16, '/rock_state', 10)
-        self.publisher_rock_reached = self.create_publisher(Bool, '/registered_rock', 10)
+        
+        self.publisher_goal_reached = self.create_publisher(Bool, '/registered_goal', 10)
         
         
         
@@ -43,13 +43,13 @@ class PathPlanner(Node):
         self.target_z = 0.0
 
         
-        self.linear_max = 0.6
-        self.angular_max = 0.5
+        self.linear_max = 1.0
+        self.angular_max = 1.0
         #Speed profile parameters
         self.des_accel_distance = 1.0
         self.acel = 0.15
         self.current_speed = 0.0
-        self.goal_tolerance = 0.3
+        self.goal_tolerance = 1.5
         self.Kp = 0.6  
         self.move = False
         
@@ -58,20 +58,22 @@ class PathPlanner(Node):
         
 
     def target_callback(self, msg):
-        
         self.target_x = msg.point.x
         self.target_z = msg.point.z
         self.last_msg_time = time.time()
+        self.get_logger().info(f"Target FLAG received: x={self.target_x:.3f}, z={self.target_z:.3f}")
 
 
     def move_callback(self, msg):
         self.move = True
+        self.get_logger().info(f"Follow goal command received: {msg.data}")
           
+
 
     def control_loop(self):
         now = time.time()
         msg = Twist()
-        msg_rock = Bool ()
+        msg_goal = Bool ()
         msg_state = Int16 ()
 
         if (now - self.last_msg_time) > 1.0:
@@ -102,7 +104,7 @@ class PathPlanner(Node):
                          self.get_logger().info("Tope de vel")
 
         else: 
-              self.state = SM_ARRIVED
+              self.state = SM_WAITING
 
         if self.state == SM_WAITING:
                 msg.linear.x = 0.0
@@ -110,13 +112,10 @@ class PathPlanner(Node):
                 #self.publisher_vel.publish(msg)
             
         elif self.state == SM_APPROACHING:
-                
-                        msg.linear.x = self.current_speed * math.exp(-(self.target_x**2)/0.7) 
-                        msg.angular.z = self.angular_max*((2/(1+math.exp(self.target_x/0.2)))-1) 
-            
-                        self.publisher_vel.publish(msg)
-                        #self.get_logger().info(f"Distancia al objetivo: {distance_to_target:.2f}, Posición del robot: {self.robot_x:.2f}, {self.robot_y:.2f}")
-                    #self.get_logger().info(self.move)
+                msg.linear.x = self.current_speed * math.exp(-(self.target_x**2)/0.7)
+                msg.angular.z = self.angular_max * ((2/(1+math.exp(self.target_x/0.8))) - 1)
+                self.publisher_vel.publish(msg)
+                #self.get_logger().info(f"APPROACHING FLAG: x={self.target_x:.3f}, z={self.target_z:.3f}, v={msg.linear.x:.3f}, w={msg.angular.z:.3f}")
 
         elif self.state == SM_ARRIVED:
                 msg.linear.x = 0.0
@@ -128,9 +127,10 @@ class PathPlanner(Node):
                 msg.linear.x = 0.0
                 msg.angular.z = 0.0
                 self.publisher_vel.publish(msg)
+                msg_goal.data = True
+                self.publisher_goal_reached.publish(msg_goal)
                 #self.get_logger().info(f"Ruta completa: {self.path_traveled}")
-        msg_state.data = self.state
-        self.publisher_sm.publish(msg_state)
+        
                 
 
     def stop_robot(self):

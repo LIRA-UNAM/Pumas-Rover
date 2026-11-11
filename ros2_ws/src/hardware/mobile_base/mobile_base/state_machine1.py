@@ -26,7 +26,7 @@ SM_START_PURSUIT = 10
 
 class PathPlanner(Node):
     def __init__(self):
-        super().__init__('path_planner')
+        super().__init__('state_machine1')
 
         self.subscription = self.create_subscription(
             Twist,
@@ -41,6 +41,7 @@ class PathPlanner(Node):
              self.confirmed_goal_callback,
              10)
         self.registered_rock_sub = self.create_subscription(Bool, '/registered_rock', self.registered_rock_callback, 10)
+        self.registered_goal_sub = self.create_subscription(Bool, '/registered_goal', self.registered_goal_callback, 10)
 
         #ros2 topic pub --once /sm_start std_msgs/msg/Bool "{data: true}"
 
@@ -71,8 +72,8 @@ class PathPlanner(Node):
 
         self.state = SM_WAIT
         self.movement_finished = False
-
-        self.resolution = 0.5
+        self.back_goal = False
+        self.resolution = 1
 
         self.timer = self.create_timer(0.05, self.machine_loop)
 
@@ -106,6 +107,11 @@ class PathPlanner(Node):
     def registered_rock_callback (self,msg):
         self.found_rocks += 1
 
+    def registered_goal_callback (self,msg):
+        self.back_goal = msg.data
+        # if msg.data:
+        #     self.state = SM_GOAL_LEAVE
+
     def machine_loop(self):
         if self.state == SM_WAIT or not self.movement_finished:
             #self.get_logger().info('Wating')
@@ -113,12 +119,12 @@ class PathPlanner(Node):
 
         elif self.state == SM_GO_FORWARD:
             self.first_alaign = False
-            self.movement(5.0*self.resolution, 0.0*self.resolution) #We just want to publish the distance once by how the objective movement node is designed
+            self.movement(1.0*self.resolution, -1.0*self.resolution) #We just want to publish the distance once by how the objective movement node is designed
             self.get_logger().info('GO FOWARD ! #<#)/')
             self.state = SM_ROTATE
         
         elif self.state == SM_ROTATE:
-            self.movement(1.0*self.resolution, -3.0*self.resolution) #Negative is used for right desplacement
+            self.movement(3.0*self.resolution, -2.0*self.resolution) #Negative is used for right desplacement
             self.get_logger().info('ROTATING RIGHT c:<')
             self.state = SM_SEARCH_GOAL
 
@@ -128,12 +134,16 @@ class PathPlanner(Node):
             self.state = SM_SEARCH_GOAL
 
         elif self.state == SM_GOAL_PURSUIT:
-            self.get_logger().info("GOAL PURSUIT, GO TRHOUGH HELL FOR IT ._.)")
-            self.goal_movement()
-            self.state = SM_GOAL_LEAVE
+            self.get_logger().info("GOAL PURSUIT")
+
+            if not self.back_goal:
+                self.goal_movement()
+            else:
+                self.back_goal = False
+                self.state = SM_GOAL_LEAVE
 
         elif self.state == SM_GOAL_LEAVE:
-            self.movement(-3.0*self.resolution,3.0*self.resolution) #We just want to publish the angle once by how the objective movement node is designed
+            self.movement(-2.0*self.resolution,-2.0*self.resolution) #We just want to publish the angle once by how the objective movement node is designed
             self.get_logger().info('NOW GET THE F*CK OUT OF HERE -_-)')
             self.goal_reached = True
             

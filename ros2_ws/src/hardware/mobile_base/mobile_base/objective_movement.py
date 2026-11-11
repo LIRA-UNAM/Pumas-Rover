@@ -1,3 +1,11 @@
+#
+# ROVER LUNARES PARA EL APRENDIZAJE - ENP6-UNAM, 2026
+# Uso de las ecuaciones de control para llegar a un objetivo
+#
+#El siguieunte código es un ejercicio que busca familiarizar al estudiante con las ecuaciones de control para un algoritmo de persecución.
+#Se proporciona una plantilla con la estructura de un nodo de ROS2 que se suscribe a la odometría y publica velocidades
+#Revisar la libea 231 y seguir las instrucciones para completar el código
+
 import rclpy
 from rclpy.node import Node
 from tf2_ros import Buffer, TransformListener
@@ -11,16 +19,17 @@ import math
 
 SM_WAITING = 0      
 SM_APPROACHING = 1  
-SM_ARRIVED = 2      
+SM_ARRIVED = 2 
+SM_BACKWARD = 3  
 
 class PathPlanner(Node):
     def __init__(self):
-        super().__init__('path_planner')
+        super().__init__('objective_movement')
         
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
-        self.timer = self.create_timer(0.05, self.read_tf)  #0.1 anteriormente
+        self.timer = self.create_timer(0.05, self.read_tf)  
 
         #ros2 topic pub --once /objective_point geometry_msgs/msg/Point "{x: 1.0, y: 0.0, z: 0.0}"
 
@@ -64,17 +73,17 @@ class PathPlanner(Node):
         self.robot_x = 0.0
         self.robot_y = 0.0
         self.robot_theta = 0.0
-        self.linear_max = 0.7
-        self.angular_max = 0.7
+        self.linear_max = 2.0
+        self.angular_max = 2.0
         #Speed profile parameters
-        self.des_accel_distance = 0.4
+        self.des_accel_distance = 0.2
         self.acel = 0.05
         self.current_speed = 0.0
-        self.goal_tolerance = 0.05
-        self.target_tolerance = 0.15
-        self.Kp = 1.2  #Max 1.2 for 0.5 m/s
-        self.alpha_vl = 0.8
-        self.beta_w = 1.0
+        self.goal_tolerance = 0.7
+        self.target_tolerance = 0.5
+        self.Kp = 2  #Max 1.2 for 0.5 m/s
+        self.alpha_vl = 30.0
+        self.beta_w = 133
 
 
         
@@ -87,6 +96,7 @@ class PathPlanner(Node):
         self.prev_theta = 0.0
 
         self.path = []
+        self.path_traveled = []
         
         
         self.timer = self.create_timer(0.05, self.control_loop)
@@ -103,7 +113,7 @@ class PathPlanner(Node):
         self.target_x = msg.x + self.robot_x
         self.target_y = msg.y + self.robot_y
         self.last_msg_time = time.time()
-        self.get_logger().info(f"Nuevo objetivo recibido: x={self.target_x}, y={self.target_y}")
+        #self.get_logger().info(f"Nuevo objetivo recibido: x={self.target_x}, y={self.target_y}")
         self.move = True
         #self.control_loop()  # Llamar al control loop para procesar el nuevo path
 
@@ -113,6 +123,7 @@ class PathPlanner(Node):
         self.last_msg_time = time.time()
         
         self.move = True
+
 
         
 
@@ -147,7 +158,8 @@ class PathPlanner(Node):
                 
 
         except Exception as e:
-            self.get_logger().warn(f"No TF available: {str(e)}")
+            return
+            #self.get_logger().warn(f"No TF available: {str(e)}")
 
 
 
@@ -194,7 +206,7 @@ class PathPlanner(Node):
 
                 msg.linear.x, msg.angular.z = self.calculate_control(self.robot_x,self.robot_y,self.robot_theta,self.target_x,self.target_y,self.alpha_vl,self.beta_w,self.current_speed,self.angular_max)
                 self.publisher_vel.publish(msg)
-                self.get_logger().info(f"Vl={msg.linear.x:.2f}, W={msg.angular.z:.2f} Dist: {distance_to_goal:.2f}, Pos: {self.robot_x:.2f}, {self.robot_y:.2f}")
+                #self.get_logger().info(f"Vl={msg.linear.x:.2f}, W={msg.angular.z:.2f} Dist: {distance_to_goal:.2f}, Pos: {self.robot_x:.2f}, {self.robot_y:.2f}")
    
 
             elif self.state == SM_ARRIVED:
@@ -208,24 +220,36 @@ class PathPlanner(Node):
                 #self.get_logger().info('FIN', throttle_duration_sec=2.0)
                 self.stop_robot()
                 #self.get_logger().info(f"Ruta completa: {self.path_traveled}")
-                self.get_logger().info(
-                    f"Fin de la ruta x: {self.robot_x:.2f}, y: {self.robot_y:.2f}, theta: {self.robot_theta:.2f}"
-                    )
+                # self.get_logger().info(
+                #     f"Fin de la ruta x: {self.robot_x:.2f}, y: {self.robot_y:.2f}, theta: {self.robot_theta:.2f}"
+                #     )
                 
                 self.prev_target_x = self.target_x
                 self.prev_target_y = self.target_y
-                
+
+          
+#Introducir las ecuaciones de control vistas para un algoritmo de persecución.
+#1-Descomente las lineas de código de alpha y beta y elegir una constante a su gusto.
+
+#2- Introduzca las ecuaciones de control usando sus variables alpha y beta.
+#El parámetro goal_y y goal_x hace refrenecia a las cordenadas objetivo
+#mientras que robot_x, robot_y y robot_angle hacen referencia a la posición y orientación del robot
+#Cortesia de la odometría.
+#Alpha y Beta son las cosntantes de calibración de la curva de velocidad
+
 
     def calculate_control(self, robot_x, robot_y, robot_angle, goal_x, goal_y, alpha, beta, v_max, w_max):
         v,w = 0,0
-        #
-        # TODO:
-        # Implement the control law given by:
-        #
+
+        alpha = 30.0
+        beta = 133.0
+
         error_angle = math.atan2(goal_y - robot_y, goal_x - robot_x) - robot_angle
-        error_angle = (error_angle + math.pi)%(2*math.pi) - math.pi
-        v = v_max*math.exp(-error_angle*error_angle/alpha)
-        w = w_max*(2/(1 + math.exp(-error_angle/beta)) - 1)
+        error_angle = (error_angle + math.pi) % (2 * math.pi) - math.pi
+        v = v_max* math.exp(-(error_angle**2)/alpha)
+        w = w_max*((2/(1+ math.exp(-error_angle/beta)))-1)
+
+        
                 
         return [v,w]
 
@@ -242,3 +266,8 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
+
+# error_angle = math.atan2(goal_y - robot_y, goal_x - robot_x) - robot_angle
+# error_angle = (error_angle + math.pi)%(2*math.pi) - math.pi
+# v = v_max*math.exp(-error_angle*error_angle/alpha)
+# w = w_max*(2/(1 + math.exp(-error_angle/beta)) - 1)

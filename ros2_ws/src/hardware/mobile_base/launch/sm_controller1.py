@@ -13,28 +13,31 @@ def generate_launch_description():
         name='state_machine1',
         package='mobile_base',
         executable='state_machine1',
-        
-        
+        #arguments=['--ros-args', '--log-level', 'info'],
+        output='screen'
     )
 
     objective_movement_node = Node(
         name='objective_movement',
         package='mobile_base',
         executable='objective_movement',
-        arguments=['--ros-args', '--log-level', 'error']
+        arguments=['--ros-args', '--log-level', 'info'],
+        #output='screen'
     )
 
     rock_follower_node = Node(
         name='rock_follower',
         package='mobile_base',
         executable='rock_follower',
-        arguments=['--ros-args', '--log-level', 'error']
+        arguments=['--ros-args', '--log-level', 'info'],
+        #output='screen'
     )
     goal_follower_node = Node(
         name='goal_follower',
         package='mobile_base',
         executable='goal_follower',
-        arguments=['--ros-args', '--log-level', 'error']
+        arguments=['--ros-args', '--log-level', 'info'],
+        #output='screen'
     )
 
     realsense_launch = IncludeLaunchDescription(
@@ -59,23 +62,24 @@ def generate_launch_description():
         name='mobile_base',
         package='mobile_base',
         executable='mobile_base',
-        arguments=['--ros-args', '--log-level', 'error']
+        arguments=['--ros-args', '--log-level', 'info'],
+        #output='screen'
     )
 
     serial_write_node = Node(
         name='serial_writer',
         package='Rover_Emisor',
         executable='rover_serial_writer',
-        arguments=['--ros-args', '--log-level', 'error']
-        
+        #arguments=['--ros-args', '--log-level', 'info'],
+        #output='screen'
     )
     
         
     return LaunchDescription([
 
         goal_follower_node,
-        serial_write_node,
-        state_machine_node1,
+        #serial_write_node,
+        #state_machine_node1,
         objective_movement_node,
         rock_follower_node,
         realsense_launch,

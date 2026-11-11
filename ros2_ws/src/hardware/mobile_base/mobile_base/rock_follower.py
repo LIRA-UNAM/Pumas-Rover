@@ -12,7 +12,7 @@ SM_ARRIVED = 2
 
 class PathPlanner(Node):
     def __init__(self):
-        super().__init__('path_planner')
+        super().__init__('rock_follower')
         
         
         self.subscription = self.create_subscription(
@@ -43,8 +43,8 @@ class PathPlanner(Node):
         self.target_z = 0.0
 
         
-        self.linear_max = 0.6
-        self.angular_max = 0.5
+        self.linear_max = 1.0
+        self.angular_max = 1.0
         #Speed profile parameters
         self.des_accel_distance = 1.0
         self.acel = 0.15
@@ -58,15 +58,16 @@ class PathPlanner(Node):
         
 
     def target_callback(self, msg):
-        
         self.target_x = msg.point.x
         self.target_z = msg.point.z
+        self.move = True
         self.last_msg_time = time.time()
+        self.get_logger().info(f"Target ROCK received: x={self.target_x:.3f}, z={self.target_z:.3f}")
 
 
     def move_callback(self, msg):
         self.move = True
-          
+        self.get_logger().info(f"Follow rock command received: {msg.data}")
 
     def control_loop(self):
         now = time.time()
@@ -110,13 +111,10 @@ class PathPlanner(Node):
                 #self.publisher_vel.publish(msg)
             
         elif self.state == SM_APPROACHING:
-                
-                        msg.linear.x = self.current_speed * math.exp(-(self.target_x**2)/0.7) 
-                        msg.angular.z = self.angular_max*((2/(1+math.exp(self.target_x/0.2)))-1) 
-            
-                        self.publisher_vel.publish(msg)
-                        #self.get_logger().info(f"Distancia al objetivo: {distance_to_target:.2f}, Posición del robot: {self.robot_x:.2f}, {self.robot_y:.2f}")
-                    #self.get_logger().info(self.move)
+                msg.linear.x = self.current_speed * math.exp(-(self.target_x**2)/0.7)
+                msg.angular.z = -self.angular_max * ((2/(1+math.exp(self.target_x/0.8))) - 1)
+                self.publisher_vel.publish(msg)
+                self.get_logger().info(f"APPROACHING ROCK: x={self.target_x:.3f}, z={self.target_z:.3f}, v={msg.linear.x:.3f}, w={msg.angular.z:.3f}")
 
         elif self.state == SM_ARRIVED:
                 msg.linear.x = 0.0

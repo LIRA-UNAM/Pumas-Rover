@@ -67,8 +67,8 @@ class RoverSerialWriter(Node):
         )
 
     def rover_state(self, msg):
-        self.fin = int(msg.data)
-        self.get_logger().info(f"[rover_state] rover state={self.fin}")
+         self.fin = int(msg.data)
+         self.get_logger().info(f"[rover_state] rover state={self.fin}")
 
     def cmd_vel_callback(self, msg):
         self.get_logger().info(
