@@ -1,0 +1,297 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="unam_space_rover">
+
+  <!-- ==================== PARÁMETROS GEOMÉTRICOS (metros) ==================== -->
+  <xacro:property name="chassis_l" value="0.76"/>
+  <xacro:property name="chassis_w" value="0.46"/>
+  <xacro:property name="chassis_h" value="0.18"/>
+  <xacro:property name="total_h"   value="0.48"/>
+  <xacro:property name="base_z"    value="${total_h - chassis_h/2.0}"/> <!-- 0.39 m -->
+
+  <!-- Ruedas y suspensión -->
+  <xacro:property name="wheel_r"   value="0.09"/>
+  <xacro:property name="wheel_w"   value="0.08"/>
+  <xacro:property name="wheel_y"   value="0.32"/>  <!-- Semiancho de vía (track = 0.64 m) -->
+  <xacro:property name="wheel_z"   value="${wheel_r - base_z}"/> <!-- -0.30 m respecto a base_link -->
+
+  <xacro:property name="x_front"   value="0.39"/>
+  <xacro:property name="x_mid"     value="-0.04"/> <!-- Ligeramente hacia el bogie -->
+  <xacro:property name="x_rear"    value="-0.39"/>
+
+  <!-- Masas aproximadas (kg) -->
+  <xacro:property name="chassis_mass" value="12.0"/>
+  <xacro:property name="wheel_mass"   value="1.2"/>
+
+  <!-- ==================== MATERIALES ==================== -->
+  <material name="aluminum"><color rgba="0.75 0.77 0.80 1.0"/></material>
+  <material name="white_deck"><color rgba="0.96 0.96 0.96 1.0"/></material>
+  <material name="unam_red"><color rgba="0.80 0.10 0.10 1.0"/></material>
+  <material name="matte_black"><color rgba="0.12 0.12 0.14 1.0"/></material>
+  <material name="tire_cream"><color rgba="0.90 0.88 0.80 1.0"/></material>
+  <material name="sensor_blue"><color rgba="0.10 0.35 0.75 1.0"/></material>
+
+  <!-- ==================== MACROS DE INERCIA ==================== -->
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(y*y+z*z)/12.0}" ixy="0" ixz="0"
+               iyy="${m*(x*x+z*z)/12.0}" iyz="0"
+               izz="${m*(x*x+y*y)/12.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cylinder_inertia" params="m r h">
+    <inertial>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12.0}" ixy="0" ixz="0"
+               iyy="${m*(3*r*r+h*h)/12.0}" iyz="0"
+               izz="${m*r*r/2.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- ==================== BASE FOOTPRINT & CHASIS ==================== -->
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_z}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <!-- Estructura principal de perfil de aluminio -->
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
+      <material name="aluminum"/>
+    </visual>
+    <!-- Tapa superior blanca -->
+    <visual>
+      <origin xyz="0 0 ${chassis_h/2.0 + 0.004}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l + 0.01} ${chassis_w + 0.01} 0.008"/></geometry>
+      <material name="white_deck"/>
+    </visual>
+    <!-- Protectores rojos frontales y traseros -->
+    <visual>
+      <origin xyz="${chassis_l/2.0 + 0.02} ${chassis_w/2.0 - 0.03} 0" rpy="0 0.25 0"/>
+      <geometry><box size="0.06 0.04 ${chassis_h*0.85}"/></geometry>
+      <material name="unam_red"/>
+    </visual>
+    <visual>
+      <origin xyz="${chassis_l/2.0 + 0.02} ${-chassis_w/2.0 + 0.03} 0" rpy="0 0.25 0"/>
+      <geometry><box size="0.06 0.04 ${chassis_h*0.85}"/></geometry>
+      <material name="unam_red"/>
+    </visual>
+    <visual>
+      <origin xyz="${-chassis_l/2.0 - 0.02} ${chassis_w/2.0 - 0.03} 0" rpy="0 -0.25 0"/>
+      <geometry><box size="0.06 0.04 ${chassis_h*0.85}"/></geometry>
+      <material name="unam_red"/>
+    </visual>
+    <visual>
+      <origin xyz="${-chassis_l/2.0 - 0.02} ${-chassis_w/2.0 + 0.03} 0" rpy="0 -0.25 0"/>
+      <geometry><box size="0.06 0.04 ${chassis_h*0.85}"/></geometry>
+      <material name="unam_red"/>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
+    </collision>
+    <xacro:box_inertia m="${chassis_mass}" x="${chassis_l}" y="${chassis_w}" z="${chassis_h}"/>
+  </link>
+
+  <!-- ==================== MACRO DE SUSPENSIÓN ROCKER-BOGIE (VISUAL) ==================== -->
+  <xacro:macro name="rocker_bogie_side" params="side reflect">
+    <link name="suspension_${side}_link">
+      <!-- Pivote principal rocker -->
+      <visual>
+        <origin xyz="0.0 ${reflect*0.26} -0.02" rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="0.04" length="0.06"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Tubo Rocker hacia actuador delantero -->
+      <visual>
+        <origin xyz="0.195 ${reflect*0.29} -0.075" rpy="0 1.846 0"/>
+        <geometry><cylinder radius="0.014" length="0.41"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Tubo Rocker hacia pivote Bogie -->
+      <visual>
+        <origin xyz="-0.11 ${reflect*0.28} -0.035" rpy="0 -1.706 0"/>
+        <geometry><cylinder radius="0.014" length="0.23"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Pivote Bogie -->
+      <visual>
+        <origin xyz="-0.22 ${reflect*0.28} -0.05" rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="0.032" length="0.05"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Tubo Bogie hacia rueda central -->
+      <visual>
+        <origin xyz="-0.13 ${reflect*0.295} -0.175" rpy="0 2.517 0"/>
+        <geometry><cylinder radius="0.012" length="0.31"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Tubo Bogie hacia actuador trasero -->
+      <visual>
+        <origin xyz="-0.305 ${reflect*0.295} -0.09" rpy="0 -2.011 0"/>
+        <geometry><cylinder radius="0.014" length="0.19"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Actuador de dirección delantero (cilindro negro) + horquilla -->
+      <visual>
+        <origin xyz="${x_front} ${reflect*wheel_y} -0.13" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.045" length="0.12"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <visual>
+        <origin xyz="${x_front} ${reflect*(wheel_y - 0.05)} -0.23" rpy="0 0 0"/>
+        <geometry><box size="0.04 0.015 0.14"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <!-- Actuador de dirección trasero (cilindro negro) + horquilla -->
+      <visual>
+        <origin xyz="${x_rear} ${reflect*wheel_y} -0.13" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.045" length="0.12"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <visual>
+        <origin xyz="${x_rear} ${reflect*(wheel_y - 0.05)} -0.23" rpy="0 0 0"/>
+        <geometry><box size="0.04 0.015 0.14"/></geometry>
+        <material name="matte_black"/>
+      </visual>
+      <xacro:box_inertia m="0.5" x="0.6" y="0.05" z="0.2"/>
+    </link>
+
+    <joint name="suspension_${side}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="suspension_${side}_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:rocker_bogie_side side="left"  reflect="1"/>
+  <xacro:rocker_bogie_side side="right" reflect="-1"/>
+
+  <!-- ==================== MACRO DE RUEDAS (6WD) ==================== -->
+  <xacro:macro name="rover_wheel" params="name x y mu1 mu2">
+    <link name="${name}_link">
+      <!-- Banda de rodadura crema/blanca -->
+      <visual>
+        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+        <material name="tire_cream"/>
+      </visual>
+      <!-- Rin rojo interior -->
+      <visual>
+        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="${wheel_r*0.62}" length="${wheel_w + 0.004}"/></geometry>
+        <material name="unam_red"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+      </collision>
+      <xacro:cylinder_inertia m="${wheel_mass}" r="${wheel_r}" h="${wheel_w}"/>
+    </link>
+
+    <joint name="${name}_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_link"/>
+      <origin xyz="${x} ${y} ${wheel_z}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.1" friction="0.1"/>
+    </joint>
+
+    <!-- Fricción ajustada para giro skid-steer limpio sin trabarse -->
+    <gazebo reference="${name}_link">
+      <mu1>${mu1}</mu1>
+      <mu2>${mu2}</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- 3 Ruedas Izquierdas (mayor agarre en el centro, menor arrastre en esquinas) -->
+  <xacro:rover_wheel name="front_left_wheel"  x="${x_front}" y="${wheel_y}"  mu1="0.8" mu2="0.35"/>
+  <xacro:rover_wheel name="mid_left_wheel"    x="${x_mid}"   y="${wheel_y}"  mu1="1.1" mu2="0.8"/>
+  <xacro:rover_wheel name="rear_left_wheel"   x="${x_rear}"  y="${wheel_y}"  mu1="0.8" mu2="0.35"/>
+
+  <!-- 3 Ruedas Derechas -->
+  <xacro:rover_wheel name="front_right_wheel" x="${x_front}" y="${-wheel_y}" mu1="0.8" mu2="0.35"/>
+  <xacro:rover_wheel name="mid_right_wheel"   x="${x_mid}"   y="${-wheel_y}" mu1="1.1" mu2="0.8"/>
+  <xacro:rover_wheel name="rear_right_wheel"  x="${x_rear}"  y="${-wheel_y}" mu1="0.8" mu2="0.35"/>
+
+  <!-- ==================== SENSORES: LIDAR 2D + IMU ==================== -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+      <material name="sensor_blue"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+    </collision>
+    <xacro:cylinder_inertia m="0.2" r="0.04" h="0.05"/>
+  </link>
+
+  <!-- Montado al frente de la cubierta blanca para visión despejada de 360° -->
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0.28 0 ${chassis_h/2.0 + 0.04}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="imu_link">
+    <xacro:box_inertia m="0.05" x="0.03" y="0.03" z="0.01"/>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Incluir plugins de Gazebo -->
+  <xacro:include filename="$(find unam_space_rover)/urdf/gazebo_plugins.xacro"/>
+
+  <!-- Cámara RGB frontal para visión TMR -->
+<link name="camera_link">
+  <visual>
+    <geometry><box size="0.04 0.09 0.04"/></geometry>
+    <material name="cam_dark"><color rgba="0.1 0.1 0.12 1.0"/></material>
+  </visual>
+  <inertial>
+    <mass value="0.15"/>
+    <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+  </inertial>
+</link>
+
+<joint name="camera_joint" type="fixed">
+  <parent link="base_link"/>
+  <child link="camera_link"/>
+  <!-- Frente del chasis, ligeramente inclinada 15 grados hacia la arena -->
+  <origin xyz="0.39 0.0 0.12" rpy="0 0.26 0"/>
+</joint>
+
+<gazebo reference="camera_link">
+  <sensor name="front_camera" type="camera">
+    <pose>0 0 0 0 0 0</pose>
+    <always_on>true</always_on>
+    <update_rate>15</update_rate>
+    <visualize>true</visualize>
+    <topic>/camera/image_raw</topic>
+    <camera>
+      <horizontal_fov>1.25</horizontal_fov>
+      <image>
+        <width>640</width>
+        <height>480</height>
+        <format>R8G8B8</format>
+      </image>
+      <clip>
+        <near>0.1</near>
+        <far>20.0</far>
+      </clip>
+    </camera>
+  </sensor>
+</gazebo>
+
+</robot>
